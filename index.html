@@ -737,7 +737,7 @@ const UNITS = [
 // ==================== STATE ====================
 const STORAGE_KEY = "gp_roadmap_state_v2";
 const defaultState = {
-  apiUrl: "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec",
+  apiUrl: "https://script.google.com/macros/s/AKfycbx_REPLACE_WITH_YOUR_EXEC_ID/exec",
   cloudSendEnabled: true,
   adminPin: "1234",
   // Empty/placeholder member slots by default as requested, each with an optional personal code
@@ -1488,7 +1488,12 @@ function submitLogin() {
     errEl.textContent = "يرجى إدخال الرقم الجامعي.";
     return;
   }
-  if (member.uniId && member.uniId.trim() !== "" && member.uniId.trim() !== uniId) {
+  const sheetUniId = String(member.uniId || "").trim();
+  if (!sheetUniId) {
+    errEl.textContent = "هذا العضو لا يملك رقماً جامعية مسجلاً في الشيت؛ راجع المشرف.";
+    return;
+  }
+  if (sheetUniId !== uniId) {
     errEl.textContent = "الرقم الجامعي غير مطابق لهذا الاسم.";
     return;
   }
@@ -1496,11 +1501,10 @@ function submitLogin() {
   state.currentMemberId = selId;
   state.loggedInUniId = uniId;
   state.verifiedMemberIds = Array.from(new Set([...(state.verifiedMemberIds || []), selId]));
-  if (!member.uniId) {
-    member.uniId = uniId;
-  }
   saveState();
   sessionStorage.setItem("gp_logged_in", "1");
+  sessionStorage.setItem("gp_auth_member_id", selId);
+  sessionStorage.setItem("gp_auth_uni_id", uniId);
   document.getElementById("loginOverlay").style.display = "none";
   renderAll();
   showToast(`أهلاً بك، ${getMemberName(selId)} (${uniId})`);
@@ -1508,6 +1512,8 @@ function submitLogin() {
 
 function logoutUser() {
   sessionStorage.removeItem("gp_logged_in");
+  sessionStorage.removeItem("gp_auth_member_id");
+  sessionStorage.removeItem("gp_auth_uni_id");
   document.getElementById("loginUniId").value = "";
   document.getElementById("loginError").textContent = "";
   renderLoginSelect();
@@ -1537,14 +1543,28 @@ function toggleAdminLoginHint(e) {
   }
 }
 
+function hasValidMemberSession() {
+  if (isAdminMode) return true;
+  if (sessionStorage.getItem("gp_logged_in") !== "1") return false;
+  const authId = sessionStorage.getItem("gp_auth_member_id");
+  const authUni = String(sessionStorage.getItem("gp_auth_uni_id") || "").trim();
+  if (!authId || !authUni) return false;
+  const member = state.members.find(m => m.id === authId);
+  if (!member) return false;
+  const sheetUni = String(member.uniId || "").trim();
+  return sheetUni !== "" && sheetUni === authUni;
+}
+
 updateAdminVisibility();
 renderLoginSelect();
-if (sessionStorage.getItem("gp_logged_in") === "1" || isAdminMode) {
-  document.getElementById("loginOverlay").style.display = "none";
-}
+document.getElementById("loginOverlay").style.display = hasValidMemberSession() ? "none" : "flex";
 renderAll();
-if (state.apiUrl && !state.apiUrl.includes("YOUR_DEPLOYMENT_ID")) {
-  syncFromCloud().then(() => renderLoginSelect());
+
+if (state.apiUrl && !state.apiUrl.includes("REPLACE_WITH_YOUR_EXEC_ID")) {
+  syncFromCloud().then(() => {
+    renderLoginSelect();
+    document.getElementById("loginOverlay").style.display = hasValidMemberSession() ? "none" : "flex";
+  });
 }
 </script>
 </body>
